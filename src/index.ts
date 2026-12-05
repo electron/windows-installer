@@ -286,7 +286,15 @@ export async function createWindowsInstaller(options: SquirrelWindowsOptions): P
     args.push(options.frameworkVersion);
   }
 
-  log(await spawn(cmd, args));
+  try {
+    log(await spawn(cmd, args));
+  } catch (error) {
+    // Put the real signtool.exe back before failing. Otherwise the fake one
+    // from createSignTool() stays in vendor/ and a later run without
+    // windowsSign would sign through it, with this run's options.
+    await resetSignTool().catch((resetError) => log('Failed to restore signtool.exe', resetError));
+    throw error;
+  }
 
   if (options.fixUpPaths !== false) {
     log('Fixing up paths');
