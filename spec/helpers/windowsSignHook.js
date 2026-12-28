@@ -1,6 +1,5 @@
+import fs from 'node:fs';
 import path from 'node:path';
-
-import fs from 'fs-extra';
 
 export default function (args) {
   console.log(...args);

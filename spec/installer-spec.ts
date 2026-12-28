@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 
 import debug from 'debug';
-import fs from 'fs-extra';
 
 import { createWindowsInstaller } from '../src/index.js';
 import spawn from '../src/spawn-promise.js';
@@ -20,6 +20,8 @@ function spawn7z(args: string[]): Promise<string> {
     : spawn(sevenZipPath, args);
 }
 
+const exists = (p: string) => fs.access(p).then(() => true).catch(() => false);
+
 
 test('creates a nuget package and installer', async (): Promise<void> => {
   const outputDirectory = await createTempDir('ei-');
@@ -33,15 +35,15 @@ test('creates a nuget package and installer', async (): Promise<void> => {
 
   const nupkgPath = path.join(outputDirectory, 'myapp-1.0.0-full.nupkg');
 
-  assert.ok(await fs.pathExists(nupkgPath));
-  assert.ok(await fs.pathExists(path.join(outputDirectory, 'MyAppSetup.exe')));
+  assert.ok(await exists(nupkgPath));
+  assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.exe')));
 
   if (process.platform === 'win32') {
-    assert.ok(await fs.pathExists(path.join(outputDirectory, 'MyAppSetup.msi')));
+    assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.msi')));
   }
 
   log('Verifying Update.exe');
-  assert.ok(await fs.pathExists(path.join(appDirectory, 'Squirrel.exe')));
+  assert.ok(await exists(path.join(appDirectory, 'Squirrel.exe')));
 
   log('Verifying contents of .nupkg');
 
@@ -57,10 +59,10 @@ test('creates an installer when swiftshader files are missing', async (): Promis
   const options = { appDirectory, outputDirectory };
 
   // Remove swiftshader folder and swiftshader json file, simulating Electron < 10.0
-  await fs.remove(path.join(appDirectory, 'swiftshader', 'libEGL.dll'));
-  await fs.remove(path.join(appDirectory, 'swiftshader', 'libGLESv2.dll'));
-  await fs.rmdir(path.join(appDirectory, 'swiftshader'));
-  await fs.remove(path.join(appDirectory, 'vk_swiftshader_icd.json'));
+  await fs.rm(path.join(appDirectory, 'swiftshader', 'libEGL.dll'), { force: true, recursive: true });
+  await fs.rm(path.join(appDirectory, 'swiftshader', 'libGLESv2.dll'), { force: true, recursive: true });
+  await fs.rm(path.join(appDirectory, 'swiftshader'), { force: true, recursive: true });
+  await fs.rm(path.join(appDirectory, 'vk_swiftshader_icd.json'), { force: true, recursive: true });
 
   await createWindowsInstaller(options);
 
