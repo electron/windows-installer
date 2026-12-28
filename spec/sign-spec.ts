@@ -1,50 +1,50 @@
-import test from 'ava';
-import path from 'path';
-import { createTempDir } from '../src/temp-utils';
-import fs from 'fs/promises';
-import { createWindowsInstaller } from '../src';
-import { createTempAppDirectory } from './helpers/helpers';
-import { SignToolOptions } from '@electron/windows-sign';
-import semver from 'semver';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { test } from 'node:test';
 
-const log = require('debug')('electron-windows-installer:spec');
+import type { SignToolOptions } from '@electron/windows-sign';
+import debug from 'debug';
+
+import { createWindowsInstaller } from '../src/index.js';
+import { createTempDir } from '../src/temp-utils.js';
+import { createTempAppDirectory } from './helpers/helpers.js';
+
+const log = debug('electron-windows-installer:spec');
 
 const exists = (p: string) => fs.access(p).then(() => true).catch(() => false);
 
-if (process.platform === 'win32' && semver.gte(process.version, '20.0.0')) {
-  test.serial('creates a signtool.exe and uses it to sign', async (t): Promise<void> => {
+test('creates a signtool.exe and uses it to sign', { skip: process.platform !== 'win32' }, async (): Promise<void> => {
+  const outputDirectory = await createTempDir('ei-');
+  const appDirectory = await createTempAppDirectory();
+  const hookLogPath = path.join(import.meta.dirname, './helpers/hook.log');
+  const hookModulePath = path.join(import.meta.dirname, './helpers/windowsSignHook.js');
+  const windowsSign: SignToolOptions = { hookModulePath };
+  const options = { appDirectory, outputDirectory, windowsSign };
 
-    const outputDirectory = await createTempDir('ei-');
-    const appDirectory = await createTempAppDirectory();
-    const hookLogPath = path.join(__dirname, './helpers/hook.log');
-    const hookModulePath = path.join(__dirname, './helpers/windowsSignHook.js');
-    const windowsSign: SignToolOptions = { hookModulePath };
-    const options = { appDirectory, outputDirectory, windowsSign };
+  // Reset
+  await fs.rm(hookLogPath, { force: true, recursive: true });
 
-    // Reset
-    await fs.rm(hookLogPath, { force: true, recursive: true });
+  // Test
+  await createWindowsInstaller(options);
 
-    // Test
-    await createWindowsInstaller(options);
+  log(`Verifying assertions on ${outputDirectory}`);
+  log(JSON.stringify(await fs.readdir(outputDirectory)));
 
-    log(`Verifying assertions on ${outputDirectory}`);
-    log(JSON.stringify(await fs.readdir(outputDirectory)));
+  const nupkgPath = path.join(outputDirectory, 'myapp-1.0.0-full.nupkg');
 
-    const nupkgPath = path.join(outputDirectory, 'myapp-1.0.0-full.nupkg');
+  assert.ok(await exists(nupkgPath));
+  assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.exe')));
 
-    t.true(await exists(nupkgPath));
-    t.true(await exists(path.join(outputDirectory, 'MyAppSetup.exe')));
+  if (process.platform === 'win32') {
+    assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.msi')));
+  }
 
-    if (process.platform === 'win32') {
-      t.true(await exists(path.join(outputDirectory, 'MyAppSetup.msi')));
-    }
+  log('Verifying Update.exe');
+  assert.ok(await exists(path.join(appDirectory, 'Squirrel.exe')));
 
-    log('Verifying Update.exe');
-    t.true(await exists(path.join(appDirectory, 'Squirrel.exe')));
-
-    log('Verifying that our hook got to "sign" all files');
-    const hookLog = await fs.readFile(hookLogPath, { encoding: 'utf8' });
-    const filesLogged = hookLog.split('\n').filter(v => !!v.trim()).length;
-    t.is(filesLogged, 8);
-  });
-}
+  log('Verifying that our hook got to "sign" all files');
+  const hookLog = await fs.readFile(hookLogPath, { encoding: 'utf8' });
+  const filesLogged = hookLog.split('\n').filter(v => !!v.trim()).length;
+  assert.equal(filesLogged, 8);
+});

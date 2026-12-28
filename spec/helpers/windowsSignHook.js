@@ -1,8 +1,8 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
 
-module.exports = function(args) {
+export default function (args) {
   console.log(...args);
 
-  fs.appendFileSync(path.join(__dirname, 'hook.log'), `${JSON.stringify(args)}\n`);
-};
+  fs.appendFileSync(path.join(import.meta.dirname, 'hook.log'), `${JSON.stringify(args)}\n`);
+}

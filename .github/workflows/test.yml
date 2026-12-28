@@ -17,10 +17,8 @@ jobs:
     strategy:
       matrix:
         node-version:
-          - '20.19'
-          - '18.18'
-          - '16.20'
-          - '14.21'
+          - '24'
+          - '22.23.4'
         os:
           - ubuntu-22.04
           - windows-latest
@@ -37,19 +35,33 @@ jobs:
           sudo apt-get install --no-install-recommends -y wine64 wine32 wine mono-devel
           wine64 hostname
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "${{ matrix.node-version }}"
+          check-latest: true
           cache: 'yarn'
-      - name: Install (Node.js v16+)
-        if : ${{ matrix.node-version != '14.21' }}
-        run: yarn install --frozen-lockfile
-      - name: Install (Node.js v14)
-        if : ${{ matrix.node-version == '14.21' }}
-        run: yarn install --frozen-lockfile --ignore-engines
+      - name: Install
+        run: yarn install --immutable
       - name: Test
         run: yarn test
+
+  required-ci:
+    needs:
+      - test
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    steps:
+      - name: Fail if any required job failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          echo "One or more required jobs did not succeed:"
+          echo "  test: $TEST_RESULT"
+          exit 1
+      - name: We are done
+        run: echo "Hello World"

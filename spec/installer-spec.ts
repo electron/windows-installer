@@ -1,15 +1,19 @@
-import test from 'ava';
-import path from 'path';
-import { createTempDir } from '../src/temp-utils';
-import fs from 'fs/promises';
-import { createWindowsInstaller } from '../src';
-import spawn from '../src/spawn-promise';
-import { createTempAppDirectory } from './helpers/helpers';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { test } from 'node:test';
 
-const log = require('debug')('electron-windows-installer:spec');
+import debug from 'debug';
+
+import { createWindowsInstaller } from '../src/index.js';
+import spawn from '../src/spawn-promise.js';
+import { createTempDir } from '../src/temp-utils.js';
+import { createTempAppDirectory } from './helpers/helpers.js';
+
+const log = debug('electron-windows-installer:spec');
 
 function spawn7z(args: string[]): Promise<string> {
-  const sevenZipPath = path.join(__dirname, '..', 'vendor', '7z.exe');
+  const sevenZipPath = path.join(import.meta.dirname, '..', 'vendor', '7z.exe');
   const wineExe = ['arm64', 'x64'].includes(process.arch) ? 'wine64' : 'wine';
   return process.platform !== 'win32'
     ? spawn(wineExe, [sevenZipPath, ...args])
@@ -19,7 +23,7 @@ function spawn7z(args: string[]): Promise<string> {
 const exists = (p: string) => fs.access(p).then(() => true).catch(() => false);
 
 
-test.serial('creates a nuget package and installer', async (t): Promise<void> => {
+test('creates a nuget package and installer', async (): Promise<void> => {
   const outputDirectory = await createTempDir('ei-');
   const appDirectory = await createTempAppDirectory();
   const options = { appDirectory, outputDirectory };
@@ -31,25 +35,25 @@ test.serial('creates a nuget package and installer', async (t): Promise<void> =>
 
   const nupkgPath = path.join(outputDirectory, 'myapp-1.0.0-full.nupkg');
 
-  t.true(await exists(nupkgPath));
-  t.true(await exists(path.join(outputDirectory, 'MyAppSetup.exe')));
+  assert.ok(await exists(nupkgPath));
+  assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.exe')));
 
   if (process.platform === 'win32') {
-    t.true(await exists(path.join(outputDirectory, 'MyAppSetup.msi')));
+    assert.ok(await exists(path.join(outputDirectory, 'MyAppSetup.msi')));
   }
 
   log('Verifying Update.exe');
-  t.true(await exists(path.join(appDirectory, 'Squirrel.exe')));
+  assert.ok(await exists(path.join(appDirectory, 'Squirrel.exe')));
 
   log('Verifying contents of .nupkg');
 
   const packageContents = await spawn7z(['l', nupkgPath]);
 
-  t.true(packageContents.includes('lib\\net45\\vk_swiftshader_icd.json'));
-  t.true(packageContents.includes('lib\\net45\\swiftshader\\libEGL.dll'));
+  assert.ok(packageContents.includes('lib\\net45\\vk_swiftshader_icd.json'));
+  assert.ok(packageContents.includes('lib\\net45\\swiftshader\\libEGL.dll'));
 });
 
-test.serial('creates an installer when swiftshader files are missing', async (t): Promise<void> => {
+test('creates an installer when swiftshader files are missing', async (): Promise<void> => {
   const appDirectory = await createTempAppDirectory();
   const outputDirectory = await createTempDir('electron-winstaller-test-');
   const options = { appDirectory, outputDirectory };
@@ -67,6 +71,6 @@ test.serial('creates an installer when swiftshader files are missing', async (t)
   log('Verifying contents of .nupkg');
 
   const packageContents = await spawn7z(['l', nupkgPath]);
-  t.false(packageContents.includes('vk_swiftshader_icd.json'));
-  t.false(packageContents.includes('swiftshader\\'));
+  assert.ok(!packageContents.includes('vk_swiftshader_icd.json'));
+  assert.ok(!packageContents.includes('swiftshader\\'));
 });

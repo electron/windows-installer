@@ -13,19 +13,34 @@ NPM module that builds Windows installers for
 npm install --save-dev electron-winstaller
 ```
 
+## Supported platforms
+
+Installers can be created on x64 and arm64 build machines (Windows, or
+macOS/Linux with Wine and Mono). 32-bit build machines are not supported —
+if you are on 64-bit Windows, make sure you are running 64-bit Node.js.
+
+Apps targeting 32-bit Windows (Electron <= 43) can still be packaged from
+a 64-bit machine; the generated installer runs on 32-bit Windows. Electron
+44 and later do not ship 32-bit Windows builds.
+
 ## Usage
 
-Require the package:
+> [!NOTE]
+> `electron-winstaller` is an ESM-only package and requires Node.js 22.12 or
+> newer. Use `import` to load it. On Node.js 22.12+, `require()` of the ESM
+> entry point also works via Node's `require(esm)` support.
+
+Import the package:
 
 ```javascript
-const electronInstaller = require('electron-winstaller');
+import { createWindowsInstaller } from 'electron-winstaller';
 ```
 
 Then do a build like so..
 
 ```javascript
 try {
-  await electronInstaller.createWindowsInstaller({
+  await createWindowsInstaller({
     appDirectory: '/tmp/build/my-app-64',
     outputDirectory: '/tmp/build/installer64',
     authors: 'My App Inc.',
